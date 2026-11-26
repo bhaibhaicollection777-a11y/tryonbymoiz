@@ -1,0 +1,46 @@
+.retail-page { --ink: #231d17; --cream: #faf5ea; --rust: #873725; background: var(--cream); color: var(--ink); font-family: "DM Sans", sans-serif; }
+.retail-page a, .retail-page button { text-underline-offset: .25em; }
+.retail-nav, .retail-footer { margin: 0 auto; max-width: 1280px; padding: 23px clamp(18px,5vw,66px); display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.retail-nav > a:last-child, .retail-footer > a:last-child { text-decoration: underline; font-size: .9rem; }
+.retail-logo { font-weight: 700; font-size: 1.3rem; letter-spacing: -.055em; }
+.retail-logo span, .retail-page em { color: var(--rust); }
+.retail-hero { max-width: 1280px; margin: auto; padding: clamp(32px,6vw,84px) clamp(18px,5vw,66px); display: grid; grid-template-columns: 1fr .9fr; align-items: center; gap: clamp(20px,5vw,72px); }
+.retail-eyebrow { font-size: .79rem; text-transform: uppercase; font-weight: 700; letter-spacing: .14em; color: var(--rust); margin-bottom: 12px; }
+.retail-intro h1, .retail-apply h2 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: clamp(3.3rem,6.7vw,6.8rem); line-height: .89; letter-spacing: -.025em; margin: 0 0 23px; }
+.retail-intro > p:not(.retail-eyebrow), .retail-apply > div:first-child > p:last-child { max-width: 430px; color: #5d5046; font-size: 1.05rem; line-height: 1.62; }
+.retail-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 23px; }
+.retail-hero-actions > a:last-child { text-decoration: underline; font-size: .9rem; }
+.retail-cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 18px; min-height: 47px; color: #fff8f0; background: var(--rust); border: 1px solid transparent; border-radius: 5px; font: inherit; font-weight: 700; cursor: pointer; }
+.retail-cta:hover { background: #702d1d; }
+.retail-cta:disabled { cursor: progress; opacity: .65; }
+.retail-page :focus-visible { outline: 2px solid #873725; outline-offset: 3px; }
+.retail-lookbook { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 9px; border: 1px solid #dfd4c3; background: #fff9f1; }
+.retail-lookbook figure { position: relative; margin: 0; min-width: 0; background: #e7e0d5; }
+.retail-lookbook figure { aspect-ratio: 1.26; }
+.retail-lookbook img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.retail-lookbook figcaption { position: absolute; left: 6px; bottom: 6px; font-size: .69rem; color: #281e17; background: #fff8ec; padding: 3px 6px; }
+.retail-benefits { border-block: 1px solid #dfd4c3; background: #f5eee2; display: grid; grid-template-columns: repeat(3,1fr); gap: 23px; padding: 23px max(18px, calc((100vw - 1148px)/2)); }
+.retail-benefits > div { display: flex; gap: 12px; align-items: start; }
+.retail-benefits svg { color: var(--rust); flex: none; }
+.retail-benefits h2 { font-size: 1rem; font-weight: 700; }
+.retail-benefits p { color: #5d5046; font-size: .87rem; line-height: 1.5; }
+.retail-apply { margin: auto; max-width: 1280px; display: grid; grid-template-columns: .7fr 1fr; gap: clamp(25px,6vw,80px); padding: clamp(32px,6vw,75px) clamp(18px,5vw,66px); scroll-margin-top: 14px; }
+.retail-apply h2 { font-size: clamp(3rem,5vw,5.2rem); }
+.retail-form-card { background: #fffdf9; border: 1px solid #e2d6c5; padding: clamp(16px,3vw,30px); box-shadow: 0 15px 50px #5837160c; border-radius: 8px; }
+.retail-form-card h3 { font-size: 1.5rem; font-weight: 700; margin-bottom: 8px; }
+.retail-form-card > a { display: inline-flex; margin-top: 16px; }
+.retail-form { display: grid; gap: 13px; }
+.retail-form-card > p + .retail-form { margin-top: 16px; }
+.retail-form label { display: grid; gap: 5px; min-width: 0; font-size: .87rem; font-weight: 600; }
+.retail-field-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.retail-form input, .retail-form select { font: inherit; min-height: 43px; width: 100%; background: white; color: var(--ink); border: 1px solid #dfd4c3; border-radius: 4px; padding: 8px; }
+.retail-form small { color: #69564a; }
+.retail-form [role=alert] { color: #8b2522; }
+.retail-decoy { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.retail-footer { border-top: 1px solid #dfd4c3; }
+@media (max-width: 720px) {
+  .retail-hero, .retail-apply { grid-template-columns: 1fr; }
+  .retail-benefits { grid-template-columns: 1fr; }
+
+}
+@media (max-width: 390px) { .retail-field-pair { grid-template-columns: 1fr; } }
