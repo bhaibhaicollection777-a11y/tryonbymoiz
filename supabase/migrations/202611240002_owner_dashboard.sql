@@ -10,7 +10,7 @@ do $$
 begin
   insert into tryon_private.platform_owners (user_id)
   select id from auth.users
-  where lower(email) = 'owner@example.com' and email_confirmed_at is not null;
+  where lower(email) = 'sheikhmoiz7889@gmail.com' and email_confirmed_at is not null;
   if not found then raise exception 'Confirmed Try On Studio owner is required'; end if;
 end;
 $$;

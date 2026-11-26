@@ -1,5 +1,22 @@
 node_modules/
+.next/
+out/
+build/
+dist/
+
+# Env files (keep out of source control)
 .env
+.env.local
+.env.*.local
+
+# TypeScript build info
+*.tsbuildinfo
+tsconfig.tsbuildinfo
+
+# Next.js cache
+next-env.d.ts
+
+# Vite timestamps (legacy)
 vite.config.js.timestamp-*.mjs
 vite.config.mjs.timestamp-*.mjs
 vite.config.cjs.timestamp-*.mjs
