@@ -98,7 +98,8 @@ export function TryonStudio({
   const filtered = garments.filter(
     (item) => filter === "All pieces" || garmentCategory(item) === filter,
   );
-  const canStart = setup.configured && (isOwner || isTester);
+  const canStart = setup.provider;
+  const trackUsage = canStart && (isOwner || isTester);
   const stream = tryon.output || tryon.camera;
   const hasOutput = Boolean(tryon.output);
   const brandName = catalogSlug && catalog ? catalog.name : brand.name;
@@ -132,7 +133,7 @@ export function TryonStudio({
   }, [setup.auth, canStart, catalogSlug, garmentId]);
 
   useEffect(() => {
-    if (!canStart || ["connecting", "switching", "camera"].includes(tryon.phase)) return;
+    if (!trackUsage || ["connecting", "switching", "camera"].includes(tryon.phase)) return;
     let current = true;
     async function refreshAllowance() {
       const { data } = await createSupabaseBrowserClient().rpc("tryon_allowance");
@@ -148,7 +149,7 @@ export function TryonStudio({
       current = false;
       window.clearInterval(timer);
     };
-  }, [canStart, tryon.phase]);
+  }, [trackUsage, tryon.phase]);
 
   useEffect(() => {
     if (cooldownUntil <= Date.now()) return;
@@ -161,6 +162,7 @@ export function TryonStudio({
   }, [cooldownUntil]);
 
   function logEvent(event: string, match?: { garment_match: boolean; appearance_match: boolean }, garment = selected) {
+    if (!trackUsage) return Promise.resolve({} as never);
     return createSupabaseBrowserClient().from("tryon_events").insert({
       event,
       garment_category: garment.outfitType || garment.category,
@@ -175,7 +177,7 @@ export function TryonStudio({
     const previous = previousPhase.current;
     if (previous === tryon.phase) return;
     previousPhase.current = tryon.phase;
-    if (!canStart) return;
+    if (!trackUsage) return;
     if (tryon.phase === "ready") void logEvent("camera_ready").then(() => {});
     if (tryon.phase === "live" && !sawOutput.current) {
       sawOutput.current = true;
@@ -262,13 +264,13 @@ export function TryonStudio({
     const applied = await tryon.switchGarment(garment);
     if (applied) {
       setSelected(garment);
-      if (generating && canStart) void logEvent("garment_switched", undefined, garment).then(() => {});
+      if (generating && trackUsage) void logEvent("garment_switched", undefined, garment).then(() => {});
     }
   }
 
   function start() {
     if (!canStart) return setConnectOpen(true);
-    if (!consent || cooldown > 0 || allowance === 0) return;
+    if (!consent || (trackUsage && (cooldown > 0 || allowance === 0))) return;
     void tryon.start(selected);
   }
 
