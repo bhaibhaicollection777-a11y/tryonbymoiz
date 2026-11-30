@@ -1647,3 +1647,222 @@ code {
 .owner-table-scroll th, .owner-table-scroll td { padding: 8px; border-bottom: 1px solid #dedbd2; vertical-align: top; }
 .shopify-button summary { cursor: pointer; font-weight: 600; }
 .shopify-button textarea { width: 100%; }
+
+/* ===== 3D Mannequin Fitting Room ===== */
+.mannequin-stage {
+  position: relative;
+  background: radial-gradient(ellipse at 50% 40%, #f2f5ee 0%, #dde5d5 55%, #c8d4c0 100%);
+  aspect-ratio: 1.06;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 900px;
+}
+.mannequin-scene {
+  position: relative;
+  width: 260px;
+  height: 420px;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mannequin-body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-style: preserve-3d;
+}
+.mannequin-head {
+  width: 56px;
+  height: 64px;
+  background: linear-gradient(180deg, #e8dcc8 0%, #d8c9b0 100%);
+  border-radius: 50% 50% 45% 45%;
+  margin-top: 8px;
+  box-shadow: inset -6px -4px 12px #c5b59866, 0 2px 8px #00000010;
+}
+.mannequin-neck {
+  width: 24px;
+  height: 22px;
+  background: linear-gradient(180deg, #d8c9b0, #ccc0a8);
+  border-radius: 5px 5px 0 0;
+  margin-top: -4px;
+}
+.mannequin-torso {
+  width: 112px;
+  height: 170px;
+  background: linear-gradient(180deg, #ddd0b8 0%, #d0c2a8 50%, #c8ba9c 100%);
+  border-radius: 42px 42px 28px 28px;
+  margin-top: -2px;
+  box-shadow: inset -10px -8px 22px #b8a88844, 0 4px 16px #00000012;
+  position: relative;
+}
+.mannequin-arm {
+  position: absolute;
+  top: 96px;
+  width: 26px;
+  height: 150px;
+  background: linear-gradient(180deg, #d8c9b0, #c8ba9c);
+  border-radius: 13px;
+}
+.mannequin-arm-left { left: 28px; transform: rotate(8deg); }
+.mannequin-arm-right { right: 28px; transform: rotate(-8deg); }
+.mannequin-leg {
+  position: absolute;
+  top: 264px;
+  width: 38px;
+  height: 150px;
+  background: linear-gradient(180deg, #ccc0a8, #c0b298);
+  border-radius: 18px 18px 8px 8px;
+}
+.mannequin-leg-left { left: 82px; }
+.mannequin-leg-right { right: 82px; }
+
+/* Garment overlay — image floats over the torso area */
+.garment-overlay {
+  position: absolute;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 140px;
+  height: 200px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 1;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.garment-overlay.applying {
+  opacity: 0.3;
+  transform: translateX(-50%) scale(0.92);
+}
+.garment-render {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  filter: drop-shadow(0 4px 10px rgba(60, 70, 50, 0.15));
+}
+
+/* Pose variations */
+.pose-side .mannequin-arm-left { transform: rotate(2deg) translateX(-8px); opacity: 0.7; }
+.pose-side .mannequin-arm-right { transform: rotate(-2deg) translateX(8px); opacity: 0.7; }
+.pose-side .mannequin-leg-left { transform: translateX(-4px); opacity: 0.8; }
+.pose-side .mannequin-leg-right { transform: translateX(4px); opacity: 0.8; }
+.pose-back .mannequin-head { background: linear-gradient(180deg, #d8c9b0, #c8ba9c); }
+
+/* Controls */
+.pose-controls, .zoom-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.pose-controls label, .zoom-controls label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: #7d877e;
+}
+.pose-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pose-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 14px;
+  min-height: 38px;
+  border: 1px solid #dfe4df;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #525a52;
+  background: white;
+  transition: all 0.15s;
+}
+.pose-btn:hover { background: #f3f6f2; border-color: #a6b6a6; }
+.pose-btn.active { background: #435440; color: white; border-color: #435440; }
+.zoom-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.zoom-buttons button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #dfe4df;
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #525a52;
+  background: white;
+  display: grid;
+  place-items: center;
+  transition: all 0.15s;
+}
+.zoom-buttons button:hover { background: #f3f6f2; border-color: #a6b6a6; }
+.zoom-buttons span {
+  font-size: 13px;
+  font-weight: 500;
+  color: #525a52;
+  min-width: 44px;
+  text-align: center;
+}
+
+/* Upload modal */
+.upload-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(30, 35, 32, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  animation: fadeIn 0.2s ease;
+}
+.upload-modal-content {
+  background: white;
+  border-radius: 14px;
+  padding: 36px 32px;
+  max-width: 420px;
+  width: 90%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.18);
+  position: relative;
+}
+.upload-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #888;
+  transition: background 0.15s;
+}
+.upload-close:hover { background: #f0f1ee; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Store mode adjustments for 3D */
+.store-mode .mannequin-stage { aspect-ratio: 16/10; }
+.store-mode .mannequin-scene { width: 340px; height: 520px; }
+
+@media (max-width: 900px) {
+  .mannequin-scene { width: 200px; height: 340px; }
+  .mannequin-head { width: 44px; height: 50px; }
+  .mannequin-torso { width: 88px; height: 134px; }
+  .mannequin-arm { width: 20px; height: 116px; top: 78px; }
+  .mannequin-leg { width: 30px; height: 120px; top: 212px; }
+  .garment-overlay { width: 110px; height: 160px; top: 62px; }
+}
