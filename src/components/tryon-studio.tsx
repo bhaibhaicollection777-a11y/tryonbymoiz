@@ -12,12 +12,15 @@ import {
   LoaderCircle,
   Maximize2,
   Monitor,
-  RotateCcw,
   Shirt,
   Sparkles,
   Upload,
   User,
   X,
+  Move,
+  Scale,
+  RotateCw,
+  SlidersHorizontal,
 } from "lucide-react";
 import { garmentCategory, type Garment } from "@/lib/products";
 import { Button } from "@/components/ui/button";
@@ -29,7 +32,8 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-type MannequinPose = "front" | "side" | "back";
+type Phase = "idle" | "camera" | "live" | "error";
+type Facing = "user" | "environment";
 
 export function TryonStudio({
   garments,
@@ -40,50 +44,123 @@ export function TryonStudio({
 }) {
   const [selected, setSelected] = useState(garments[0]);
   const [filter, setFilter] = useState("All pieces");
-  const [pose, setPose] = useState<MannequinPose>("front");
   const [uploadedGarments, setUploadedGarments] = useState<Garment[]>([]);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [storeMode, setStoreMode] = useState(false);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [facing, setFacing] = useState<Facing>("user");
+  const [cameraError, setCameraError] = useState("");
   const [applying, setApplying] = useState(false);
-  const [applied, setApplied] = useState(false);
-  const [rotateY, setRotateY] = useState(0);
-  const [autoRotate, setAutoRotate] = useState(false);
-  const [zoom, setZoom] = useState(1);
-  const roomRef = useRef<HTMLDivElement>(null);
+
+  // Garment transform controls
+  const [garmentX, setGarmentX] = useState(50);
+  const [garmentY, setGarmentY] = useState(38);
+  const [garmentScale, setGarmentScale] = useState(55);
+  const [garmentRotation, setGarmentRotation] = useState(0);
+  const [garmentOpacity, setGarmentOpacity] = useState(85);
+  const [showControls, setShowControls] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const animationRef = useRef<ReturnType<typeof requestAnimationFrame>>(0);
-  const rotateAngle = useRef(0);
+  const roomRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const allGarments = [...uploadedGarments, ...garments];
   const filtered = allGarments.filter(
     (item) => filter === "All pieces" || garmentCategory(item) === filter,
   );
+  const categories = ["All pieces", ...new Set(allGarments.map(garmentCategory))];
+  const live = phase === "live";
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setPhase("idle");
+  }, []);
+
+  const startCamera = useCallback(async () => {
+    setCameraError("");
+    setPhase("camera");
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Camera requires HTTPS or localhost.");
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: facing === "environment" ? { exact: "environment" } : { ideal: "user" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setPhase("live");
+    } catch (err) {
+      const e = err as DOMException;
+      if (e.name === "NotAllowedError")
+        setCameraError("Camera permission denied. Allow it in your browser settings.");
+      else if (e.name === "NotFoundError")
+        setCameraError("No camera found. Connect a webcam or use a phone.");
+      else if (e.name === "NotReadableError")
+        setCameraError("Camera is in use by another app. Close it and retry.");
+      else if (facing === "environment")
+        setCameraError("No rear camera available. Switch to front camera.");
+      else
+        setCameraError(e.message || "Could not start the camera.");
+      setPhase("error");
+    }
+  }, [facing]);
+
+  const switchCamera = useCallback(() => {
+    stopCamera();
+    setFacing((f) => (f === "user" ? "environment" : "user"));
+  }, [stopCamera]);
+
+  // Restart camera when facing changes
+  useEffect(() => {
+    if (phase === "camera" || phase === "error") return;
+    // only auto-restart if user explicitly switched
+  }, [facing]);
+
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
 
   const handleSelect = useCallback((garment: Garment) => {
     setApplying(true);
-    setApplied(false);
     setTimeout(() => {
       setSelected(garment);
       setApplying(false);
-      setApplied(true);
-      setTimeout(() => setApplied(false), 2000);
-    }, 600);
+    }, 500);
   }, []);
 
-  useEffect(() => {
-    if (autoRotate) {
-      const animate = () => {
-        rotateAngle.current += 0.4;
-        setRotateY(rotateAngle.current);
-        animationRef.current = requestAnimationFrame(animate);
-      };
-      animationRef.current = requestAnimationFrame(animate);
-      return () => cancelAnimationFrame(animationRef.current);
-    } else {
-      cancelAnimationFrame(animationRef.current);
-    }
-  }, [autoRotate]);
+  function handleFileUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file || !file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(file);
+    const newGarment: Garment = {
+      id: `upload-${Date.now()}`,
+      name: file.name.replace(/\.[^.]+$/, "").slice(0, 40),
+      category: "Essentials",
+      color: "Custom upload",
+      image: url,
+      prompt: "",
+      sample: false,
+    };
+    setUploadedGarments((items) => [newGarment, ...items]);
+    setSelected(newGarment);
+    setUploadOpen(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
 
   function toggleStoreMode() {
     if (storeMode) {
@@ -103,28 +180,21 @@ export function TryonStudio({
     return () => document.removeEventListener("fullscreenchange", exitStoreMode);
   }, []);
 
-  function handleFileUpload(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) return;
-    const url = URL.createObjectURL(file);
-    const newGarment: Garment = {
-      id: `upload-${Date.now()}`,
-      name: file.name.replace(/\.[^.]+$/, "").slice(0, 40),
-      category: "Essentials",
-      color: "Custom upload",
-      image: url,
-      prompt: "",
-      sample: false,
-    };
-    setUploadedGarments((items) => [newGarment, ...items]);
-    setSelected(newGarment);
-    setUploadOpen(false);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
+  useEffect(() => {
+    function onHidden() {
+      if (document.hidden) stopCamera();
+    }
+    document.addEventListener("visibilitychange", onHidden);
+    return () => document.removeEventListener("visibilitychange", onHidden);
+  }, [stopCamera]);
 
-  const poseClass = pose === "side" ? "pose-side" : pose === "back" ? "pose-back" : "pose-front";
-  const categories = ["All pieces", ...new Set(allGarments.map(garmentCategory))];
+  const garmentStyle: React.CSSProperties = {
+    left: `${garmentX}%`,
+    top: `${garmentY}%`,
+    width: `${garmentScale}%`,
+    transform: `translate(-50%, -50%) rotate(${garmentRotation}deg)`,
+    opacity: garmentOpacity / 100,
+  };
 
   return (
     <div ref={roomRef} className={cn("app-shell", storeMode && "store-mode")}>
@@ -148,7 +218,7 @@ export function TryonStudio({
           <div className="sidebar-note">
             <span className="sidebar-note-icon"><Sparkles size={19} /></span>
             <strong>Your brand.<br />Their next look.</strong>
-            <p>Pick a garment and see it on the 3D mannequin instantly.</p>
+            <p>Open your camera, pick a garment, and see it on you in real time.</p>
           </div>
         </div>
       </aside>
@@ -169,10 +239,10 @@ export function TryonStudio({
         <main className="main-content">
           <div className="page-heading">
             <div>
-              <p className="eyebrow">3D FITTING ROOM</p>
+              <p className="eyebrow">LIVE FITTING ROOM</p>
               <h1>Find your next <em>look.</em></h1>
               <p className="page-description">
-                Pick a piece. See it on the mannequin. Rotate to explore every angle.
+                Open your camera. Pick a garment. See it on you instantly.
               </p>
             </div>
             <Button variant="secondary" onClick={() => setUploadOpen(true)}>
@@ -225,100 +295,162 @@ export function TryonStudio({
 
             <section className="preview-panel">
               <div className="preview-toolbar">
-                <span className="preview-title"><Shirt size={18} />3D Preview</span>
-                <span className={cn("camera-status", applied && "is-live")}>
+                <span className="preview-title"><Shirt size={18} />Live Preview</span>
+                <span className={cn("camera-status", live && "is-live")}>
                   <span />
-                  {applying ? "Applying garment…" : applied ? "Garment applied" : "Ready"}
+                  {phase === "idle" ? "Camera off" : phase === "camera" ? "Starting camera…" : phase === "error" ? "Camera error" : "Live try-on"}
                 </span>
               </div>
 
-              <div className="mannequin-stage">
-                <div
-                  className={cn("mannequin-scene", poseClass)}
-                  style={{ transform: `rotateY(${rotateY}deg) scale(${zoom})` }}
-                >
-                  <div className="mannequin-body">
-                    <div className="mannequin-head" />
-                    <div className="mannequin-neck" />
-                    <div className="mannequin-torso" />
-                    <div className="mannequin-arm mannequin-arm-left" />
-                    <div className="mannequin-arm mannequin-arm-right" />
-                    <div className="mannequin-leg mannequin-leg-left" />
-                    <div className="mannequin-leg mannequin-leg-right" />
-                  </div>
-                  <div className={cn("garment-overlay", applying && "applying")}>
-                    <img src={selected.image} alt={selected.name} className="garment-render" />
-                  </div>
-                </div>
+              <div ref={containerRef} className="camera-stage">
+                {live && (
+                  <>
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className={cn("camera-feed", facing === "user" && "mirrored")}
+                      aria-label="Live camera preview"
+                    />
+                    <div
+                      className={cn("live-garment-overlay", applying && "applying")}
+                      style={garmentStyle}
+                    >
+                      <img src={selected.image} alt={selected.name} draggable={false} />
+                    </div>
+                    {applying && (
+                      <div className="connecting-overlay">
+                        <LoaderCircle className="spin" size={28} />
+                        <strong>Applying {selected.name}</strong>
+                        <span>Dressing you up…</span>
+                      </div>
+                    )}
+                    <div className="stage-selected">
+                      <span>WEARING</span>
+                      <strong>{selected.name}</strong>
+                      <span className="selected-piece-category">{selected.color}</span>
+                    </div>
+                  </>
+                )}
 
-                {applying && (
-                  <div className="connecting-overlay">
-                    <LoaderCircle className="spin" size={28} />
-                    <strong>Applying {selected.name}</strong>
-                    <span>Dressing the mannequin…</span>
+                {phase === "camera" && (
+                  <div className="camera-placeholder">
+                    <LoaderCircle className="spin" size={32} />
+                    <strong>Starting camera…</strong>
+                    <span>Allow camera access when prompted</span>
                   </div>
                 )}
 
-                <div className="stage-selected">
-                  <span>SELECTED PIECE</span>
-                  <strong>{selected.name}</strong>
-                  <span className="selected-piece-category">{selected.color}</span>
-                </div>
+                {phase === "idle" && (
+                  <div className="camera-placeholder">
+                    <div className="placeholder-icon"><Camera size={48} /></div>
+                    <h2>See it <em>on you.</em></h2>
+                    <p>Open your camera and try any garment live.</p>
+                    <div className="placeholder-preview">
+                      <img src={selected.image} alt={selected.name} />
+                      <span>{selected.name}</span>
+                    </div>
+                  </div>
+                )}
+
+                {phase === "error" && (
+                  <div className="camera-placeholder camera-error-state">
+                    <div className="placeholder-icon"><CameraOff size={48} /></div>
+                    <strong>Camera unavailable</strong>
+                    <p className="error-message">{cameraError}</p>
+                    <Button onClick={startCamera}><Camera size={16} />Retry camera</Button>
+                  </div>
+                )}
               </div>
 
               <div className="preview-controls">
-                <div className="pose-controls">
-                  <label>View angle</label>
-                  <div className="pose-buttons">
-                    {(["front", "side", "back"] as MannequinPose[]).map((p) => (
-                      <button
-                        key={p}
-                        className={cn("pose-btn", pose === p && "active")}
-                        onClick={() => { setPose(p); setAutoRotate(false); setRotateY(p === "side" ? -90 : p === "back" ? 180 : 0); rotateAngle.current = p === "side" ? -90 : p === "back" ? 180 : 0; }}
+                {!live ? (
+                  <>
+                    <div className="camera-buttons">
+                      <Button onClick={startCamera} className="start-button">
+                        <Camera size={18} />
+                        Open camera
+                      </Button>
+                    </div>
+                    <p className="camera-note">
+                      <Shirt size={14} />
+                      <span>No sign-in or API key needed. Your camera stays on your device.</span>
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="camera-buttons">
+                      <Button onClick={stopCamera} className="start-button">
+                        <CameraOff size={17} />
+                        Stop camera
+                      </Button>
+                      <Button variant="secondary" onClick={switchCamera}>
+                        <RotateCw size={16} />
+                        {facing === "user" ? "Rear camera" : "Front camera"}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => setShowControls(!showControls)}
                       >
-                        {p === "front" ? "Front" : p === "side" ? "Side" : "Back"}
-                      </button>
-                    ))}
-                    <button
-                      className={cn("pose-btn", autoRotate && "active")}
-                      onClick={() => setAutoRotate(!autoRotate)}
-                    >
-                      <RotateCcw size={14} /> 360°
-                    </button>
-                  </div>
-                </div>
+                        <SlidersHorizontal size={16} />
+                        {showControls ? "Hide" : "Adjust"} fit
+                      </Button>
+                    </div>
 
-                <div className="zoom-controls">
-                  <label>Zoom</label>
-                  <div className="zoom-buttons">
-                    <button onClick={() => setZoom((z) => Math.max(0.6, z - 0.15))}>−</button>
-                    <span>{Math.round(zoom * 100)}%</span>
-                    <button onClick={() => setZoom((z) => Math.min(1.8, z + 0.15))}>+</button>
-                  </div>
-                </div>
+                    {showControls && (
+                      <div className="fit-controls">
+                        <div className="fit-control-row">
+                          <label><Move size={14} /> Position X</label>
+                          <input type="range" min={0} max={100} value={garmentX}
+                            onChange={(e) => setGarmentX(Number(e.target.value))} />
+                          <span>{garmentX}%</span>
+                        </div>
+                        <div className="fit-control-row">
+                          <label><Move size={14} /> Position Y</label>
+                          <input type="range" min={0} max={100} value={garmentY}
+                            onChange={(e) => setGarmentY(Number(e.target.value))} />
+                          <span>{garmentY}%</span>
+                        </div>
+                        <div className="fit-control-row">
+                          <label><Scale size={14} /> Size</label>
+                          <input type="range" min={20} max={120} value={garmentScale}
+                            onChange={(e) => setGarmentScale(Number(e.target.value))} />
+                          <span>{garmentScale}%</span>
+                        </div>
+                        <div className="fit-control-row">
+                          <label><RotateCw size={14} /> Rotation</label>
+                          <input type="range" min={-45} max={45} value={garmentRotation}
+                            onChange={(e) => setGarmentRotation(Number(e.target.value))} />
+                          <span>{garmentRotation}°</span>
+                        </div>
+                        <div className="fit-control-row">
+                          <label><Shirt size={14} /> Opacity</label>
+                          <input type="range" min={30} max={100} value={garmentOpacity}
+                            onChange={(e) => setGarmentOpacity(Number(e.target.value))} />
+                          <span>{garmentOpacity}%</span>
+                        </div>
+                        <Button variant="secondary" size="small" onClick={() => {
+                          setGarmentX(50); setGarmentY(38); setGarmentScale(55);
+                          setGarmentRotation(0); setGarmentOpacity(85);
+                        }}>
+                          Reset fit
+                        </Button>
+                      </div>
+                    )}
 
-                {applied && (
-                  <p className="session-message" role="status">
-                    <Check size={14} /> {selected.name} is now on the mannequin. Rotate to see it from any angle.
-                  </p>
+                    <p className="camera-note">
+                      <Shirt size={14} />
+                      <span>Use "Adjust fit" to position the garment on your body. Drag sliders to match your torso.</span>
+                    </p>
+                  </>
                 )}
-
-                <div className="camera-buttons">
-                  <Button onClick={() => handleSelect(selected)} className="start-button">
-                    <Sparkles size={18} />
-                    Reapply garment
-                  </Button>
-                </div>
-                <p className="camera-note">
-                  <Shirt size={14} />
-                  <span>3D mannequin preview — no camera or API key needed. Upload your own garment photos to see them here.</span>
-                </p>
               </div>
             </section>
           </div>
 
           <footer className="workspace-footer">
-            <span>3D styling preview. This is a visual mockup — check actual measurements before purchasing.</span>
+            <span>Live camera try-on. Adjust the fit sliders to match the garment to your body.</span>
             <button onClick={() => setHelpOpen(true)}>Tips for a better try-on <ChevronDown size={14} /></button>
           </footer>
         </main>
@@ -338,12 +470,12 @@ export function TryonStudio({
             <button className="upload-close" onClick={() => setUploadOpen(false)}><X size={20} /></button>
             <div className="dialog-heading-icon"><ImagePlus size={24} /></div>
             <h2 className="dialog-title">Upload a garment</h2>
-            <p className="muted">Choose a front-facing product photo on a clean background for the best result.</p>
+            <p className="muted">Choose a front-facing product photo on a clean background.</p>
             <Button onClick={() => fileInputRef.current?.click()}>
               <Upload size={16} />
               Choose image
             </Button>
-            <p className="form-note">JPEG, PNG or WebP. The image appears on the mannequin instantly.</p>
+            <p className="form-note">JPEG, PNG or WebP. The garment appears on you instantly.</p>
           </div>
         </div>
       )}
@@ -352,30 +484,40 @@ export function TryonStudio({
         <DialogContent>
           <div className="dialog-heading-icon"><Sparkles size={24} /></div>
           <DialogTitle className="dialog-title">A better view of your next look.</DialogTitle>
-          <DialogDescription className="muted">Get the most from the 3D fitting room.</DialogDescription>
+          <DialogDescription className="muted">Get the most from the live fitting room.</DialogDescription>
           <div className="help-items">
             <div>
-              <User size={22} />
+              <Camera size={22} />
               <p>
-                <strong>Rotate the mannequin</strong>
-                <span>Use Front, Side, Back or 360° auto-rotate to see the garment from every angle.</span>
+                <strong>Light and distance matter</strong>
+                <span>Stand 3–5 feet from the camera in good lighting. Keep your upper body centered.</span>
+              </p>
+            </div>
+            <div>
+              <SlidersHorizontal size={22} />
+              <p>
+                <strong>Adjust the fit</strong>
+                <span>Use the position, size, rotation and opacity sliders to align the garment with your body.</span>
               </p>
             </div>
             <div>
               <Shirt size={22} />
               <p>
-                <strong>Start with a clean garment photo</strong>
-                <span>Front-facing product images on simple backgrounds make details easier to see.</span>
+                <strong>Clean photos work best</strong>
+                <span>Front-facing product images on plain backgrounds blend most naturally.</span>
               </p>
             </div>
             <div>
               <ImagePlus size={22} />
               <p>
                 <strong>Upload your own</strong>
-                <span>Add your own garment photos and they appear on the mannequin instantly.</span>
+                <span>Add your own garment photos and try them on instantly.</span>
               </p>
             </div>
           </div>
+          <p className="form-note">
+            Camera video stays on your device. No video is uploaded or stored.
+          </p>
         </DialogContent>
       </Dialog>
     </div>
